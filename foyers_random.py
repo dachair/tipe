@@ -90,6 +90,15 @@ def placer_antenne_barycentre(f1: Foyer, f2: Foyer) -> Antenne:
     return Antenne((f1.x + f2.x)/2, (f1.y + f2.y)/2)
 
 
+def lier_points (a : Antenne, f : Foyer) : 
+    plt.plot(
+                        [a.x, f.x],
+                        [a.y, f.y],
+                        color='darkred',
+                        linewidth=5,
+                        alpha=1
+                    )
+
 # vérifie si un foyer est couvert par une antenne et retourne true, l'antenne concernée sinon faux
 def est_couvert(antennes: Iterable[Antenne], foyer: Foyer) -> int:
     for i, a in enumerate(antennes):
