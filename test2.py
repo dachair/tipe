@@ -90,7 +90,8 @@ def creer_figure():
 
 
 
-def positions_uniformes(N, n_iter=200, resolution=300, seed=0):
+# la complexité semble élevée
+def positions_uniformes(N, n_iter=400, resolution=200, seed=0):
     """N centres répartis uniformément dans le carré (algorithme de Lloyd)."""
     rng = np.random.default_rng(seed)
     pts = rng.uniform(min_x, max_x, size=(N, 2))
@@ -115,7 +116,8 @@ def positions_uniformes(N, n_iter=200, resolution=300, seed=0):
 
 def rayon_sans_contact(pts, taux=0.9):
     """Plus grand rayon commun sans contact (cercles entre eux et avec les bords)."""
-    d_cercles = pdist(pts).min() / 2 if len(pts) > 1 else np.inf
+    d, _ = cKDTree(pts).query(pts, k=2)
+    d_cercles = d[:, 1].min() / 2     # d[:, 0] vaut 0 (le point lui-même)
     d_bords = np.min([pts[:, 0] - min_x, max_x - pts[:, 0],
                       pts[:, 1] - min_y, max_y - pts[:, 1]])
     return taux * min(d_cercles, d_bords)
@@ -177,15 +179,15 @@ def placer_antenne_barycentre(f1: Foyer, f2: Foyer) -> Antenne:
 def creer_arretes_a_f (a : Antenne, x, y, f) :
     ax = plt.gca()
     ax.plot([a.x, x],[a.y, y])
-    xm = (a.x + x)/2
-    ym = (a.y + y)/2
-    ax.text(xm, ym, f"{euc_distance(a, f):.2f}m", fontsize=8)
+    xm = (a.x + x)/2 
+    ym = (a.y + y)/2 
+    ax.text(xm, ym, f"{euc_distance(a, f):.1f}m", fontsize=8)
 
 def creer_arrete (a, a_x, a_y, f_x, f_y, f) :
     plt.plot([a_x, f_x],[a_y, f_y])
-    xm = (a_x + f_x)/2
-    ym = (a_y + f_y)/2
-    plt.text(xm, ym, f"{euc_distance(a, f):.2f}m", fontsize=8)
+    xm = (a_x + f_x)/2 - 15 
+    ym = (a_y + f_y)/2 + 10
+    plt.text(xm, ym, f"{euc_distance(a, f):.0f}m", fontsize=8)
 
 
 
@@ -199,7 +201,7 @@ onde entre les 2 à se propager'''
 
 # On créer les foyers
 foyers = set()
-NB_FOYER = randint(10,15)
+NB_FOYER = randint(15, 20)
 while len(foyers) < NB_FOYER:
     foyers.add((randint(min_x, max_x), randint(min_y, max_y)))
 foyers = [Foyer(f"f{i!s}", x, y, randint(1, 15)) for i, (x, y) in enumerate(foyers)]
@@ -271,7 +273,7 @@ def vision_graphe (liste_antennes: Iterable[Antenne], liste_foyers: Iterable[Foy
 
             
             ax.scatter(f_x, f_y, color="red", s=f.nb_personnes * 10)
-            ax.annotate(f.nom, (f_x, f_y), xytext=(f_x + 2, f_y + 2), textcoords="data")
+            ax.annotate(f.nom, (f_x, f_y), xytext=(f_x + 5, f_y + 5), textcoords="data")
             ax.scatter(a_x, a_y, color='black')
             ax.annotate(f"a{i!s}", (a_x, a_y), xytext=(a_x, a_y - 50))
             creer_arrete(a, a_x, a_y, f_x, f_y, f)
