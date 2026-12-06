@@ -154,7 +154,7 @@ foyers = [Foyer(f"f{i!s}", x, y, randint(1, 15)) for i, (x, y) in enumerate(foye
 #antennes = [placer_antenne_barycentre(*foyers[i:i+2]) for i in range(NB_FOYER - 1)]
 antennes = []
 
-#O(len(foyers)^3)
+#O(len(foyers)^2)
 def placer_antennes() :
     len_antennes = len(antennes)
     for i in range(len(foyers)):
