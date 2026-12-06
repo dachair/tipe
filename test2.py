@@ -23,7 +23,7 @@ coin_h_droit = (demi_l, demi_l)
 coin_b_droit = (demi_l, -demi_l)
 coin_b_gauche = (-demi_l, -demi_l)
 
-
+clock = time.clock
 
 
 
@@ -201,7 +201,7 @@ onde entre les 2 à se propager'''
 
 # On créer les foyers
 foyers = set()
-NB_FOYER = randint(15, 20)
+NB_FOYER = randint(3, 3)
 while len(foyers) < NB_FOYER:
     foyers.add((randint(min_x, max_x), randint(min_y, max_y)))
 foyers = [Foyer(f"f{i!s}", x, y, randint(1, 15)) for i, (x, y) in enumerate(foyers)]
@@ -213,34 +213,37 @@ foyers = [Foyer(f"f{i!s}", x, y, randint(1, 15)) for i, (x, y) in enumerate(foye
 #antennes = [placer_antenne_barycentre(*foyers[i:i+2]) for i in range(NB_FOYER - 1)]
 antennes = []
 
-#O(len(foyers)^3)
+#O(len(foyers)^2)
 # en cas dégénéré : fait des trucs bizarres
 def placer_antennes() :
     len_antennes = len(antennes)
-    for i in range(len(foyers)):
-        if foyers[i].est_couvert < 0:
-            for j in range(len(foyers)):
+    foyers_a_couvrir = foyers.copy()
+    while (len(foyers_a_couvrir)!= 0):
+        i = 0
+        if foyers_a_couvrir[i].est_couvert < 0:
+            for j in range(len(foyers_a_couvrir)):
                 if i != j:
-                    if euc_distance(foyers[i], foyers[j]) < demi_l / 4:
-                        antennes.append(placer_antenne_barycentre(foyers[i], foyers[i]))
-                        antennes[len_antennes].foyers_couverts.append(foyers[i])
+                    if euc_distance(foyers_a_couvrir[i], foyers_a_couvrir[j]) < demi_l / 4:
+                        antennes.append(placer_antenne_barycentre(foyers_a_couvrir[i], foyers_a_couvrir[i]))
+                        antennes[len_antennes].foyers_couverts.append(foyers_a_couvrir[i])
                         len_antennes += 1
-                        foyers[i].est_couvert = len_antennes
+                        foyers_a_couvrir[i].est_couvert = len_antennes
                         continue
-                    if euc_distance(foyers[i], foyers[j]) < demi_l / 2:
-                        antennes.append(placer_antenne_barycentre(foyers[i], foyers[j]))
-                        antennes[len_antennes].foyers_couverts.append(foyers[i])
-                        antennes[len_antennes].foyers_couverts.append(foyers[j])
+                    if euc_distance(foyers_a_couvrir[i], foyers_a_couvrir[j]) < demi_l / 2:
+                        antennes.append(placer_antenne_barycentre(foyers_a_couvrir[i], foyers_a_couvrir[j]))
+                        antennes[len_antennes].foyers_couverts.append(foyers_a_couvrir[i])
+                        antennes[len_antennes].foyers_couverts.append(foyers_a_couvrir[j])
                         len_antennes += 1
-                        foyers[i].est_couvert = len_antennes
-                        foyers[j].est_couvert = len_antennes
+                        foyers_a_couvrir[i].est_couvert = len_antennes
+                        foyers_a_couvrir[j].est_couvert = len_antennes
                         continue
-            if foyers[i].est_couvert < 0:
-                antennes.append(placer_antenne_barycentre(foyers[i], foyers[i]))
-                antennes[len_antennes].foyers_couverts.append(foyers[i])
+            if foyers_a_couvrir[i].est_couvert < 0:
+                antennes.append(placer_antenne_barycentre(foyers_a_couvrir[i], foyers_a_couvrir[i]))
+                antennes[len_antennes].foyers_couverts.append(foyers_a_couvrir[i])
                 len_antennes += 1
-                foyers[i].est_couvert = len_antennes
-
+                foyers_a_couvrir[i].est_couvert = len_antennes
+        foyers_a_couvrir.pop(i)
+        #print(foyers_a_couvrir)
 
 
 
