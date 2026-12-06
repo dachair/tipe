@@ -1,6 +1,7 @@
 ### Requirements :
 - numpy
 - matplotlib
+- scipy
 
 ### Clone the repository
 ```
