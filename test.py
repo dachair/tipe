@@ -37,13 +37,14 @@ def creer_figure():
     return ax
 
 class Case : 
-    def __init__(self, x:int, y:int) : 
+    def __init__(self, x:int, y:int, population) : 
         self.x = x
         self.y = y
         self.h_d = (x+cote_pixel/2, y+cote_pixel/2)
         self.h_g = (x-cote_pixel/2, y+cote_pixel/2)
         self.b_g = (x-cote_pixel/2, y-cote_pixel/2)
         self.b_d = (x+cote_pixel/2, y-cote_pixel/2)
+        self.population = population
 
 class Square(plt.Rectangle) : 
     def __init__(self, xy, width, **kwargs) :
@@ -79,8 +80,6 @@ origine_x = (x_min + x_max) / 2
 origine_y = (y_min + y_max) / 2
 
 
-print(f"origine_x = {origine_x}, origine_y = {origine_y}")
-
 # Coordonnées des centres
 centres = paris.geometry.centroid
 
@@ -93,11 +92,13 @@ paris["colonne"] = ((centres.x - origine_x) // 200).astype(int)
 paris["ligne"] = ((centres.y - origine_y) // 200).astype(int)
 
 
+
+
 for i in range (len(paris)) :
     case = paris.iloc[i]
     x = case["colonne"] * cote_pixel
     y = case["ligne"] * cote_pixel
-    carreau = Case(x, y)
+    carreau = Case(x, y, case["ind"]//1)
     ax.add_patch(Square(carreau.b_g, cote_pixel, edgecolor="blue"))
 
 plt.show()
