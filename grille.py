@@ -15,6 +15,20 @@ from scipy.spatial.distance import pdist
 from matplotlib.patches import Circle, Polygon
 
 
+from cartiflette import carti_download
+
+paris = carti_download(
+    values=["75"],
+    borders="CARREAU_200M",
+    filter_by="DEPARTEMENT",
+    year=2026,
+    simplification=0
+)
+
+# permet de télécharger la partie de la carte de l'INSEE ne comptant que le département Paris
+# arrondissements de Paris avec des carreaux de 200 par 200 mètres
+
+
 
 l_n_s = 10*10**3
 
@@ -74,7 +88,10 @@ class Case :
     def __init__(self, x:int, y:int) : 
         self.x = x
         self.y = y
-        self.h_g = ()
+        self.h_d = (x+cote_pixel/2, y+cote_pixel/2)
+        self.h_g = (x-cote_pixel/2, y+cote_pixel/2)
+        self.b_g = (x-cote_pixel/2, y-cote_pixel/2)
+        self.b_d = (x+cote_pixel/2, y-cote_pixel/2)
 
 
 

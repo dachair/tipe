@@ -1,46 +1,53 @@
-from collections.abc import Iterable
-from math import hypot, ceil, log2, pi, cos, sin
-from random import randint
-
-
-import matplotlib.pyplot as plt
+from cartiflette import carti_download
+from matplotlib import pyplot as plt
 import numpy as np
 
-demi_l = 1000
-RAYON_DEFAUT: int = demi_l // 4
-min_x, max_x = -demi_l, demi_l
-min_y, max_y = -demi_l, demi_l
-coin_h_gauche = (-demi_l, demi_l)
-coin_h_droit = (demi_l, demi_l)
-coin_b_droit = (demi_l, -demi_l)
-coin_b_gauche = (-demi_l, -demi_l)
+from matplotlib.ticker import MultipleLocator
 
-major_yticks = np.arange(0, 2001, 200)
-major_xticks = np.arange(0, 2001, 500)
-major_ticks = np.arange(min_x, max_x, 200)
-minor_ticks = np.arange(min_y, max_y, 25)
+l_n_s = 10*10**3
+
+l_e_o = 18*10**3
+
+cote_pixel = 2*10**2
+
+RAYON_DEFAUT = 5*10**2
+
+min_y = - (l_n_s//2)
+max_y = (l_n_s//2)
+min_x =  -(l_e_o//2)
+max_x = (l_e_o//2)
+
+
 
 def creer_figure():
     fig, ax = plt.subplots(figsize=(12, 8))
-    major_ticks = np.arange(-demi_l, demi_l + 1, 200)
-    minor_ticks = np.arange(-demi_l, demi_l + 1, 25)
+    #minor_ticks = np.arange(0, l_e_o + 1, cote_pixel)
 
     ax.set_xlabel("longueur (m)")
     ax.set_ylabel("longueur (m)")
-    ax.set_xticks(major_ticks)
-    ax.set_xticks(minor_ticks, minor=True)
-    ax.set_yticks(major_ticks)
-    ax.set_yticks(minor_ticks, minor=True)
-    ax.set_xlim(-demi_l, demi_l)
-    ax.set_ylim(-demi_l, demi_l)
+    ax.xaxis.set_major_locator(MultipleLocator(2500))
+    ax.yaxis.set_major_locator(MultipleLocator(2500))
+    # pour que les carreaux affichés soient carrés et non rectangulaires
+    ax.set_xlim(-l_e_o, l_e_o) 
+    ax.set_ylim(-l_n_s, l_n_s)
     # change l'échelle de la grille principale
-    ax.set_aspect("equal")
+    ax.set_aspect("equal", adjustable='datalim')
     ax.grid(which="minor", alpha=0.2)
     ax.grid(which="major", alpha=0.4)
     return ax
 
+class Case : 
+    def __init__(self, x:int, y:int) : 
+        self.x = x
+        self.y = y
+        self.h_d = (x+cote_pixel/2, y+cote_pixel/2)
+        self.h_g = (x-cote_pixel/2, y+cote_pixel/2)
+        self.b_g = (x-cote_pixel/2, y-cote_pixel/2)
+        self.b_d = (x+cote_pixel/2, y-cote_pixel/2)
 
-
+class Square(plt.Rectangle) : 
+    def __init__(self, xy, width, **kwargs) :
+        super().__init__(xy, width, width, **kwargs)
 
 
 ax = creer_figure()
@@ -48,38 +55,49 @@ ax = creer_figure()
 
 
 
-#ax.scatter(100, 100)
-#circle = plt.Circle((0, 0), 400, color="black", fill=None)
-#ax.add_patch(circle)
+paris = carti_download(
+    values=["75"],
+    borders="CARREAU_200M",
+    filter_by="DEPARTEMENT",
+    year=2026,
+    simplification=0
+)
 
 
-nb_antennes = 4
+paris =  paris.to_crs(epsg=2154)
+# pour passer en coordonnées cartésiennes au lieu de sphériques
 
-#print(ceil(log2(nb_antennes)))
-
-
-
-
+# paris.plot()
+# plt.show()
 
 
+# Coordonnées des limites
+x_min, y_min, x_max, y_max = paris.total_bounds
 
-ax.scatter(0, 0, s=100)
+# Origine de ta grille
+origine_x = (x_min + x_max) / 2
+origine_y = (y_min + y_max) / 2
 
-circle = plt.Circle((0, 0), 10, color="black", fill=None)
-ax.add_patch(circle)
 
-"""
-for i in range (10) : 
+print(f"origine_x = {origine_x}, origine_y = {origine_y}")
 
-    theta = 2 * pi/10
-    ax.scatter(400*cos(i*theta), 400*sin(i*theta))
-"""
-    
+# Coordonnées des centres
+centres = paris.geometry.centroid
 
-#ax.scatter(coin_b_droit[0], coin_b_droit[1])
-#ax.scatter(coin_h_droit[0], coin_h_droit[1])
-#ax.scatter(coin_h_gauche[0], coin_h_gauche[1])
-#ax.scatter(coin_b_gauche[0], coin_b_gauche[1])
 
+
+
+# Position de chaque carreau dans la grille
+paris["colonne"] = ((centres.x - origine_x) // 200).astype(int)
+
+paris["ligne"] = ((centres.y - origine_y) // 200).astype(int)
+
+
+for i in range (len(paris)) :
+    case = paris.iloc[i]
+    x = case["colonne"] * cote_pixel
+    y = case["ligne"] * cote_pixel
+    carreau = Case(x, y)
+    ax.add_patch(Square(carreau.b_g, cote_pixel, edgecolor="blue"))
 
 plt.show()
