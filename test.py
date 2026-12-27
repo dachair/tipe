@@ -63,6 +63,11 @@ nb_antennes = 4
 
 
 
+ax.scatter(0, 0, s=100)
+
+circle = plt.Circle((0, 0), 10, color="black", fill=None)
+ax.add_patch(circle)
+
 """
 for i in range (10) : 
 

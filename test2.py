@@ -1,9 +1,9 @@
-from math import isqrt
+
 import numpy as np
 from matplotlib.patches import Circle
 
 from collections.abc import Iterable
-from math import hypot, ceil, log2, pi, cos, sin
+from math import hypot, ceil, log2, pi, cos, sin, sqrt
 from random import randint
 
 
@@ -43,7 +43,7 @@ class Foyer :
         return repr(self)
 
     def __repr__(self):
-        return str(self.nom)
+        return Foyer(self.nom, self.x,self.y, self.nb_personnes, self.est_couvert)
 
 # ==========================================================
 # CLASSE ANTENNE
@@ -56,6 +56,9 @@ class Antenne :
         self.y = y
         self.rayon_emission = rayon_emission
         self.foyers_couverts = foyers_couverts or []
+    
+    def __repr__(self):
+        return Antenne(self.x, self.y, self.rayon_emission, self.foyers_couverts)
 
 
 
@@ -141,8 +144,8 @@ def creer_zone_emission_antennes(liste_antennes: Iterable[Antenne]) -> None:
     ax = plt.gca()
     for i, a in enumerate(liste_antennes) : 
         circle = plt.Circle((a.x, a.y), a.rayon_emission, fill=False)
-        plt.scatter(a.x, a.y, s=(a.rayon_emission) / 100, color='black')
-        ax.annotate(f"a{i!s}", (a.x, a.y), xytext=(a.x, a.y - 50))
+        plt.scatter(a.x, a.y, s=10, color='black')
+        ax.annotate(f"a{i!s}", (a.x, a.y), xytext=(a.x, a.y - 50), fontsize=9)
         ax.add_artist(circle)
 
 
@@ -150,8 +153,10 @@ def afficher_foyers(liste_foyers: Iterable[Foyer]) -> None:
     #récupérer l'axe
     ax = plt.gca()
     for f in liste_foyers : 
-        ax.scatter(f.x, f.y, color="red", s=f.nb_personnes * 10)
-        #ax.annotate(f.nom, (f.x, f.y), xytext=(f.x + 2, f.y + 2), textcoords="data")
+        radius = sqrt(f.nb_personnes)*6
+        circle = plt.Circle((f.x, f.y), radius=radius, color="red", fill=True)
+        ax.add_artist(circle)
+        ax.annotate(f.nom, (f.x, f.y), xytext=(f.x - radius/2, f.y + radius +5 ), textcoords="data", fontsize=9)
 
 
 print("surface =", demi_l ** 2, "m²")
@@ -184,7 +189,7 @@ def creer_arretes_a_f (a : Antenne, x, y, f) :
 
 def creer_arrete (a, a_x, a_y, f_x, f_y, f) :
     plt.plot([a_x, f_x],[a_y, f_y])
-    xm = (a_x + f_x)/2 - 15 
+    xm = (a_x + f_x)/2 - 50
     ym = (a_y + f_y)/2 + 10
     plt.text(xm, ym, f"{euc_distance(a, f):.0f}m", fontsize=8)
 
@@ -200,9 +205,9 @@ onde entre les 2 à se propager'''
 
 # On créer les foyers
 foyers = set()
-NB_FOYER = randint(10, 10)
+NB_FOYER = randint(13, 13)
 while len(foyers) < NB_FOYER:
-    foyers.add((randint(min_x, max_x), randint(min_y, max_y)))
+    foyers.add((randint(min_x+2*RAYON_DEFAUT, max_x-2*RAYON_DEFAUT), randint(min_y+2*RAYON_DEFAUT, max_y-2*RAYON_DEFAUT)))
 foyers = [Foyer(f"f{i!s}", x, y, randint(1, 15)) for i, (x, y) in enumerate(foyers)]
 
 
@@ -214,9 +219,12 @@ antennes = []
 
 #O(len(foyers)^2)
 # en cas dégénéré : fait des trucs bizarres
+# On doit vérifier si un foyer n'est pas couvert après une des opérations car c'est 
+# possible qu'il le soit sans qu'on le sache puisque l'algo fait du 2 par 2, ce qui 
+# explique que sur la vision graphe chaque antenne ne peut avoir que 2 foyers couvert
 def placer_antennes() :
     len_antennes = len(antennes)
-    for i in range (len(foyers)-1, 0, -1):
+    for i in range (len(foyers)-1, -1, -1):
         if foyers[i].est_couvert < 0:
             for j in range(i):
                 if euc_distance(foyers[i], foyers[j]) < demi_l / 4:
@@ -263,9 +271,11 @@ def vision_graphe (liste_antennes: Iterable[Antenne], liste_foyers: Iterable[Foy
 
             # si on sort du plan
             
-            ax.scatter(f_x, f_y, color="red", s=f.nb_personnes * 10)
-            ax.annotate(f.nom, (f_x, f_y), xytext=(f_x + 5, f_y + 5), textcoords="data")
-            ax.scatter(a_x, a_y, color='black')
+            radius = sqrt(f.nb_personnes)*6
+            circlef = plt.Circle((f_x, f_y), radius=radius, color="red", fill=True)
+            ax.add_artist(circlef)
+            ax.annotate(f.nom, (f_x, f_y), xytext=(f_x - radius/2, f_y + radius +5 ), textcoords="data", fontsize=9)
+            ax.scatter(a_x, a_y, color='black', s=10)
             ax.annotate(f"a{j!s}", (a_x, a_y), xytext=(a_x, a_y - 50))
             creer_arrete(a, a_x, a_y, f_x, f_y, f)
 
@@ -287,6 +297,8 @@ def help() :
 print("taper 'help' pour avoir la liste des commandes \n")
 
 
+
+
 placer_antennes()
 #vision_basique(antennes, foyers)
 #vision_graphe(antennes, foyers)
@@ -304,5 +316,10 @@ while (True) :
             creer_figure()
             vision_graphe(antennes, foyers)
             plt.show()
+        case "c" :
+            nb = int(input("entrer le numéro du foyer "))
+            print(f"{nb} est couvert ? : {foyers[nb].est_couvert} \n")
+
+            
 
 

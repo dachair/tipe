@@ -340,7 +340,7 @@ def moyenne_liste (liste) :
 tableau_delta_t1 = []
 
 
-for i in range (200000):
+for i in range (100000):
     tableau_delta_t1.append(placer_antennes())
 
 print(f"placer_antennes a pris en moyenne : {moyenne_liste(tableau_delta_t1)} ns")
@@ -349,12 +349,14 @@ print(f"placer_antennes a pris en moyenne : {moyenne_liste(tableau_delta_t1)} ns
 tableau_delta_t2 = []
 
 
+"""
 for i in range (200000):
     tableau_delta_t2.append(placer_antennes_sans_pop())
 
 
 print(f"placer_antennes_sans_pop a pris en moyenne : {moyenne_liste(tableau_delta_t2)} ns")
 
+"""
 
 #vision_basique(antennes, foyers)
 #vision_graphe(antennes, foyers)

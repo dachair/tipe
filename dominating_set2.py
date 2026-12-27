@@ -1,10 +1,18 @@
+
+import numpy as np
+from matplotlib.patches import Circle
+
 from collections.abc import Iterable
-from math import hypot, ceil, log2, cos, sin, pi
+from math import hypot, ceil, log2, pi, cos, sin, sqrt
 from random import randint
 
 
 import matplotlib.pyplot as plt
 import numpy as np
+
+from scipy.spatial import cKDTree, Voronoi
+from scipy.spatial.distance import pdist
+from matplotlib.patches import Circle, Polygon
 
 
 
@@ -17,6 +25,9 @@ coin_h_gauche = (-demi_l, demi_l)
 coin_h_droit = (demi_l, demi_l)
 coin_b_droit = (demi_l, -demi_l)
 coin_b_gauche = (-demi_l, -demi_l)
+
+
+
 
 
 # ==========================================================
@@ -35,7 +46,7 @@ class Foyer :
         return repr(self)
 
     def __repr__(self):
-        return str(self.nom)
+        return Foyer(self.nom, self.x,self.y, self.nb_personnes, self.est_couvert)
 
 # ==========================================================
 # CLASSE ANTENNE
@@ -48,19 +59,23 @@ class Antenne :
         self.y = y
         self.rayon_emission = rayon_emission
         self.foyers_couverts = foyers_couverts or []
+    
+    def __repr__(self):
+        return Antenne(self.x, self.y, self.rayon_emission, self.foyers_couverts)
 
 
 
 
 
 
-major_yticks = np.arange(0, 2001, 200)
-major_xticks = np.arange(0, 2001, 500)
+
+major_yticks = np.arange(0, 18001, 200)
+major_xticks = np.arange(0, 9501, 500)
 major_ticks = np.arange(min_x, max_x, 200)
 minor_ticks = np.arange(min_y, max_y, 25)
 
 def creer_figure():
-    _, ax = plt.subplots(figsize=(12, 8))
+    fig, ax = plt.subplots(figsize=(12, 8))
     major_ticks = np.arange(-demi_l, demi_l + 1, 200)
     minor_ticks = np.arange(-demi_l, demi_l + 1, 25)
 
@@ -79,12 +94,61 @@ def creer_figure():
     return ax
 
 
+
+# la complexité semble élevée
+def positions_uniformes(N, n_iter=400, resolution=200, seed=0):
+    """N centres répartis uniformément dans le carré (algorithme de Lloyd)."""
+    rng = np.random.default_rng(seed)
+    pts = rng.uniform(min_x, max_x, size=(N, 2))
+
+    g = np.linspace(min_x, max_x, resolution)
+    GX, GY = np.meshgrid(g, g)
+    echantillon = np.column_stack([GX.ravel(), GY.ravel()])
+
+    for _ in range(n_iter):
+        _, idx = cKDTree(pts).query(echantillon)      # zone de chaque point
+        nb = np.bincount(idx, minlength=N)
+        sx = np.bincount(idx, weights=echantillon[:, 0], minlength=N)
+        sy = np.bincount(idx, weights=echantillon[:, 1], minlength=N)
+        ok = nb > 0
+        pts[ok, 0] = sx[ok] / nb[ok]                  # barycentre de la zone
+        pts[ok, 1] = sy[ok] / nb[ok]
+    return pts
+
+
+
+
+
+def rayon_sans_contact(pts, taux=0.9):
+    """Plus grand rayon commun sans contact (cercles entre eux et avec les bords)."""
+    d, _ = cKDTree(pts).query(pts, k=2)
+    d_cercles = d[:, 1].min() / 2     # d[:, 0] vaut 0 (le point lui-même)
+    d_bords = np.min([pts[:, 0] - min_x, max_x - pts[:, 0],
+                      pts[:, 1] - min_y, max_y - pts[:, 1]])
+    return taux * min(d_cercles, d_bords)
+
+
+
+def placer_cercles(ax, N, taux=0.9, afficher_cellules=True):
+    pts = positions_uniformes(N)
+    rayon = rayon_sans_contact(pts, taux)
+
+    for x, y in pts:
+        ax.add_patch(Circle((x, y), rayon, fill=None,
+                            edgecolor="black"))
+    return rayon, pts
+
+
+
+
+
+
 def creer_zone_emission_antennes(liste_antennes: Iterable[Antenne]) -> None:
     ax = plt.gca()
     for i, a in enumerate(liste_antennes) : 
         circle = plt.Circle((a.x, a.y), a.rayon_emission, fill=False)
-        plt.scatter(a.x, a.y, s=(a.rayon_emission) / 100, color='black')
-        ax.annotate(f"a{i!s}", (a.x, a.y), xytext=(a.x, a.y - 50))
+        plt.scatter(a.x, a.y, s=10, color='black')
+        ax.annotate(f"a{i!s}", (a.x, a.y), xytext=(a.x, a.y - 50), fontsize=9)
         ax.add_artist(circle)
 
 
@@ -92,8 +156,10 @@ def afficher_foyers(liste_foyers: Iterable[Foyer]) -> None:
     #récupérer l'axe
     ax = plt.gca()
     for f in liste_foyers : 
-        ax.scatter(f.x, f.y, color="red", s=f.nb_personnes * 10)
-        ax.annotate(f.nom, (f.x, f.y), xytext=(f.x + 2, f.y + 2), textcoords="data")
+        radius = sqrt(f.nb_personnes)*6
+        circle = plt.Circle((f.x, f.y), radius=radius, color="red", fill=True)
+        ax.add_artist(circle)
+        ax.annotate(f.nom, (f.x, f.y), xytext=(f.x - radius/2, f.y + radius +5 ), textcoords="data", fontsize=9)
 
 
 print("surface =", demi_l ** 2, "m²")
@@ -120,15 +186,15 @@ def placer_antenne_barycentre(f1: Foyer, f2: Foyer) -> Antenne:
 def creer_arretes_a_f (a : Antenne, x, y, f) :
     ax = plt.gca()
     ax.plot([a.x, x],[a.y, y])
-    xm = (a.x + x)/2
-    ym = (a.y + y)/2
-    ax.text(xm, ym, f"{euc_distance(a, f):.2f}m", fontsize=8)
+    xm = (a.x + x)/2 
+    ym = (a.y + y)/2 
+    ax.text(xm, ym, f"{euc_distance(a, f):.1f}m", fontsize=8)
 
 def creer_arrete (a, a_x, a_y, f_x, f_y, f) :
     plt.plot([a_x, f_x],[a_y, f_y])
-    xm = (a_x + f_x)/2
-    ym = (a_y + f_y)/2
-    plt.text(xm, ym, f"{euc_distance(a, f):.2f}m", fontsize=8)
+    xm = (a_x + f_x)/2 - 50
+    ym = (a_y + f_y)/2 + 10
+    plt.text(xm, ym, f"{euc_distance(a, f):.0f}m", fontsize=8)
 
 
 
@@ -142,7 +208,7 @@ onde entre les 2 à se propager'''
 
 # On créer les foyers
 foyers = set()
-NB_FOYER = randint(3,5)
+NB_FOYER = randint(13, 13)
 while len(foyers) < NB_FOYER:
     foyers.add((randint(min_x, max_x), randint(min_y, max_y)))
 foyers = [Foyer(f"f{i!s}", x, y, randint(1, 15)) for i, (x, y) in enumerate(foyers)]
@@ -155,26 +221,26 @@ foyers = [Foyer(f"f{i!s}", x, y, randint(1, 15)) for i, (x, y) in enumerate(foye
 antennes = []
 
 #O(len(foyers)^2)
+# en cas dégénéré : fait des trucs bizarres
 def placer_antennes() :
     len_antennes = len(antennes)
-    for i in range(len(foyers)):
+    for i in range (len(foyers)-1, -1, -1):
         if foyers[i].est_couvert < 0:
-            for j in range(len(foyers)):
-                if i != j:
-                    if euc_distance(foyers[i], foyers[j]) < demi_l / 4:
-                        antennes.append(placer_antenne_barycentre(foyers[i], foyers[i]))
-                        antennes[len_antennes].foyers_couverts.append(foyers[i])
-                        len_antennes += 1
-                        foyers[i].est_couvert = len_antennes
-                        continue
-                    if euc_distance(foyers[i], foyers[j]) < demi_l / 2:
-                        antennes.append(placer_antenne_barycentre(foyers[i], foyers[j]))
-                        antennes[len_antennes].foyers_couverts.append(foyers[i])
-                        antennes[len_antennes].foyers_couverts.append(foyers[j])
-                        len_antennes += 1
-                        foyers[i].est_couvert = len_antennes
-                        foyers[j].est_couvert = len_antennes
-                        continue
+            for j in range(i):
+                if euc_distance(foyers[i], foyers[j]) < demi_l / 4:
+                    antennes.append(placer_antenne_barycentre(foyers[i], foyers[i]))
+                    antennes[len_antennes].foyers_couverts.append(foyers[i])
+                    len_antennes += 1
+                    foyers[i].est_couvert = len_antennes
+                    continue
+                if euc_distance(foyers[i], foyers[j]) < demi_l / 2:
+                    antennes.append(placer_antenne_barycentre(foyers[i], foyers[j]))
+                    antennes[len_antennes].foyers_couverts.append(foyers[i])
+                    antennes[len_antennes].foyers_couverts.append(foyers[j])
+                    len_antennes += 1
+                    foyers[i].est_couvert = len_antennes
+                    foyers[j].est_couvert = len_antennes
+                    continue
             if foyers[i].est_couvert < 0:
                 antennes.append(placer_antenne_barycentre(foyers[i], foyers[i]))
                 antennes[len_antennes].foyers_couverts.append(foyers[i])
@@ -182,34 +248,35 @@ def placer_antennes() :
                 foyers[i].est_couvert = len_antennes
 
 
-
-
 def vision_graphe (liste_antennes: Iterable[Antenne], liste_foyers: Iterable[Foyer]) :
     ax = plt.gca()
     nb_antennes = len(liste_antennes)
-    nouveau_l = demi_l / ceil(log2(nb_antennes))
-
-    rayon_antennes = nouveau_l - 100 
-    milieu_haut_gauche = (coin_h_gauche[0]+nouveau_l, coin_h_gauche[1]-nouveau_l)
     # on divise le plan de manière égale en fonction du nombre d'antennes, -100 pour que 
     # les foyers ne se chevauchent pas
-    for i, a in enumerate(liste_antennes) :
+
+    tab_pos = positions_uniformes(nb_antennes)
+    tab_x = tab_pos[:, 0]
+    tab_y = tab_pos[:, 1]
+    rayon_antennes = rayon_sans_contact(tab_pos, 0.9)
+
+
+    for j, a in enumerate(liste_antennes) :
         len_foyers_couverts = len(a.foyers_couverts)
         for i, f in enumerate(a.foyers_couverts) :
             theta = 2 * pi/len_foyers_couverts
-            f_x = rayon_antennes*cos(i*theta)
-            f_y = rayon_antennes*sin(i*theta)
-            a_x = milieu_haut_gauche[0] + i*2*nouveau_l
-            a_y = milieu_haut_gauche[1]
+            a_x = tab_x[j]
+            a_y = tab_y[j]
+            f_x = a_x + rayon_antennes*cos((i+1)*theta)
+            f_y = a_y + rayon_antennes*sin((i+1)*theta)
+
             # si on sort du plan
-            if (a_x > demi_l) :
-                a_x = milieu_haut_gauche[0]
-                a_y = milieu_haut_gauche[1]-2*nouveau_l
             
-            ax.scatter(f_x, f_y, color="red", s=f.nb_personnes * 10)
-            ax.annotate(f.nom, (f_x, f_y), xytext=(f_x + 2, f_y + 2), textcoords="data")
-            ax.scatter(a_x, a_y, color='black')
-            ax.annotate(f"a{i!s}", (a_x, a_y), xytext=(a_x, a_y - 50))
+            radius = sqrt(f.nb_personnes)*6
+            circlef = plt.Circle((f_x, f_y), radius=radius, color="red", fill=True)
+            ax.add_artist(circlef)
+            ax.annotate(f.nom, (f_x, f_y), xytext=(f_x - radius/2, f_y + radius +5 ), textcoords="data", fontsize=9)
+            ax.scatter(a_x, a_y, color='black', s=10)
+            ax.annotate(f"a{j!s}", (a_x, a_y), xytext=(a_x, a_y - 50))
             creer_arrete(a, a_x, a_y, f_x, f_y, f)
 
 
@@ -230,11 +297,12 @@ def help() :
 print("taper 'help' pour avoir la liste des commandes \n")
 
 
+
+
 placer_antennes()
 #vision_basique(antennes, foyers)
 #vision_graphe(antennes, foyers)
 
-placer_antennes()
 while (True) :
     cmd = str(input("input : "))
     match cmd:
@@ -248,6 +316,10 @@ while (True) :
             creer_figure()
             vision_graphe(antennes, foyers)
             plt.show()
+        case "c" :
+            nb = int(input("entrer le numéro du foyer "))
+            print(f"{nb} est couvert ? : {foyers[nb].est_couvert} \n")
+
 
 
 
